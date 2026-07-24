@@ -19,8 +19,8 @@ public class MovieController {
     private final MovieService movieService;
 
     @PostMapping
-    public ResponseEntity<MovieResponse> createMovie(@Valid @RequestBody MovieRequest movieRequest){
-        return ResponseEntity.ok(movieService.createMovie(movieRequest));
+    public ResponseEntity<?> createMovie(@Valid @RequestBody MovieRequest movieRequest){
+       return ResponseEntity.ok(movieService.createMovie(movieRequest));
     }
 
     @PutMapping("/{id}")
