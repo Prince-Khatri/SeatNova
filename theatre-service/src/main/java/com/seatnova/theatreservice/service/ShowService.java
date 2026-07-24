@@ -24,6 +24,7 @@ public class ShowService {
     private final ModelMapper modelMapper;
     private final MovieValidationService movieValidationService;
     private final SeatRepository seatRepository;
+    private final SeatAvailabilityService seatAvailabilityService;
 
     @Transactional
     public ShowResponse createShow(ShowRequest request) {
@@ -47,7 +48,12 @@ public class ShowService {
         show.setScreen(screen);
         show.setStatus(ShowStatus.ACTIVE);
 
-        return mapToResponse(showRepository.save(show));
+        Show savedShow = showRepository.saveAndFlush(show);
+        seatAvailabilityService.initializeSeats(
+                savedShow.getId(),
+                seatRepository.findByScreenId(screen.getId())
+        );
+        return mapToResponse(savedShow);
     }
 
     @Transactional

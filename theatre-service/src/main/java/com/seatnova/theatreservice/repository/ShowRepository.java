@@ -1,6 +1,7 @@
 package com.seatnova.theatreservice.repository;
 
 import com.seatnova.theatreservice.entity.Show;
+import com.seatnova.theatreservice.entity.ShowStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -12,4 +13,6 @@ public interface ShowRepository extends JpaRepository<Show, UUID> {
     List<Show> findByMovieId(UUID movieId);
 
     List<Show> findByScreenId(UUID id);
+
+    List<Show> findByScreenIdAndStatus(UUID id, ShowStatus status);
 }

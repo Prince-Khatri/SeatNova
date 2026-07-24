@@ -6,9 +6,11 @@ import com.seatnova.theatreservice.controller.dto.SeatRequest;
 import com.seatnova.theatreservice.controller.dto.SeatResponse;
 import com.seatnova.theatreservice.entity.Screen;
 import com.seatnova.theatreservice.entity.Seat;
+import com.seatnova.theatreservice.entity.ShowStatus;
 import com.seatnova.theatreservice.entity.Theatre;
 import com.seatnova.theatreservice.repository.ScreenRepository;
 import com.seatnova.theatreservice.repository.SeatRepository;
+import com.seatnova.theatreservice.repository.ShowRepository;
 import com.seatnova.theatreservice.repository.TheatreRepository;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
@@ -26,7 +28,9 @@ public class ScreenService {
     private final ScreenRepository screenRepository;
     private final TheatreRepository theatreRepository; // In pure microservices, use a Feign Client here
     private final SeatRepository seatRepository;
+    private final ShowRepository showRepository;
     private final ModelMapper modelMapper;
+    private final SeatAvailabilityService seatAvailabilityService;
 
     @Transactional
     public ScreenResponse createScreen(ScreenRequest request) {
@@ -78,7 +82,14 @@ public class ScreenService {
             existingNumbers.add(seat.getSeatNumber()); // Update set for subsequent checks
         }
 
-        return seatRepository.saveAll(seats).stream()
+        List<Seat> savedSeats = seatRepository.saveAllAndFlush(seats);
+        showRepository.findByScreenIdAndStatus(screenId, ShowStatus.ACTIVE)
+                .forEach(show -> seatAvailabilityService.initializeSeats(
+                        show.getId(),
+                        savedSeats
+                ));
+
+        return savedSeats.stream()
                 .map(this::mapToResponse)
                 .toList();
     }
