@@ -1,0 +1,21 @@
+info:
+  name: Get Payment Order
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: http://localhost:8085/payments/order
+  body:
+    type: json
+    data: |-
+      {
+        "bookingId": "6629911b-2dbf-4c2a-bee5-f059b024ffa3"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

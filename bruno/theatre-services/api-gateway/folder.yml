@@ -1,0 +1,22 @@
+info:
+  name: api-gateway
+  type: folder
+  seq: 5
+
+request:
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: http://localhost:8180/realms/seatnova/protocol/openid-connect/auth
+    accessTokenUrl: http://localhost:8180/realms/seatnova/protocol/openid-connect/token
+    callbackUrl: http://localhost:3000/callback
+    credentials:
+      clientId: seatnova-web
+      placement: body
+    scope: openid profile email
+    pkce: {}
+    tokenConfig:
+      id: credentials
+      placement:
+        header: Bearer
+      source: access_token

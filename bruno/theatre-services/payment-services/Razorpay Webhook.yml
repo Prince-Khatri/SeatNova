@@ -1,0 +1,33 @@
+info:
+  name: Razorpay Webhook
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: http://localhost:8085/payments/webhook
+  headers:
+    - name: X-Razorpay-Signature
+      value: replace-with-valid-signature
+  body:
+    type: json
+    data: |-
+      {
+        "event": "payment.captured",
+        "payload": {
+          "payment": {
+            "entity": {
+              "id": "pay_replace_me",
+              "order_id": "order_replace_me",
+              "method": "upi"
+            }
+          }
+        }
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
