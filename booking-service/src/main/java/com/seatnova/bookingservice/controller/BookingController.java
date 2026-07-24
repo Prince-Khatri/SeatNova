@@ -45,7 +45,7 @@ public class BookingController {
 
     @PatchMapping("/{id}")
     public ResponseEntity<BookingResponse> cancelBooking(@PathVariable UUID id){
-        ;
+        
         return ResponseEntity.ok(this.bookingService.cancelBooking(id));
     }
 }

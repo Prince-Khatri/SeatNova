@@ -1,9 +1,7 @@
 package com.seatnova.bookingservice.service.impl;
 
-import com.seatnova.bookingservice.entity.SeatStatus;
 import com.seatnova.bookingservice.service.SeatLockService;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
@@ -12,49 +10,68 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class SeatLockServiceImpl implements SeatLockService {
     private final StringRedisTemplate redisTemplate;
     private final RedisScript<Long> holdSeatsScript;
+    private final RedisScript<Long> confirmSeatsScript;
+    private final RedisScript<Long> releaseSeatsScript;
 
-    String getKey(UUID showId, UUID  seatId){
-        return showId.toString() + ":" + seatId.toString();
+    public SeatLockServiceImpl(
+            StringRedisTemplate redisTemplate,
+            @Qualifier("holdSeatsScript") RedisScript<Long> holdSeatsScript,
+            @Qualifier("confirmSeatsScript") RedisScript<Long> confirmSeatsScript,
+            @Qualifier("releaseSeatsScript") RedisScript<Long> releaseSeatsScript) {
+        this.redisTemplate = redisTemplate;
+        this.holdSeatsScript = holdSeatsScript;
+        this.confirmSeatsScript = confirmSeatsScript;
+        this.releaseSeatsScript = releaseSeatsScript;
+    }
+
+    String getKey(UUID showId, UUID seatId){
+        return showId + ":" + seatId;
     }
 
     @Override
-    public boolean lockSeats(UUID showId, List<UUID> seatIds) {
-        List<String> keys = seatIds
-                .stream()
-                .map((seatId)->{
-                    return getKey(showId, seatId);
-                })
-                .toList();
-
+    public boolean lockSeats(UUID showId, List<UUID> seatIds, UUID bookingId) {
         Long result = redisTemplate.execute(
                 holdSeatsScript,
-                keys
+                keys(showId, seatIds),
+                holdValue(bookingId)
         );
         return result != null && result == 1;
     }
 
     @Override
-    public void releaseSeats(UUID showId, List<UUID> seatIds) {
-
-        for(UUID seatId:seatIds){
-            redisTemplate.opsForValue().getAndSet(
-                    getKey(showId, seatId),
-                    SeatStatus.AVAILABLE.name()
-            );
-        }
+    public boolean releaseSeats(UUID showId, List<UUID> seatIds, UUID bookingId) {
+        Long result = redisTemplate.execute(
+                releaseSeatsScript,
+                keys(showId, seatIds),
+                holdValue(bookingId),
+                bookedValue(bookingId)
+        );
+        return result != null && result == 1;
     }
 
     @Override
-    public void confirmSeats(UUID showId, List<UUID> seatIds) {
-        for(UUID seatId:seatIds){
-            redisTemplate.opsForValue().getAndSet(
-                    getKey(showId, seatId),
-                    SeatStatus.BOOKED.name()
-            );
-        }
+    public boolean confirmSeats(UUID showId, List<UUID> seatIds, UUID bookingId) {
+        Long result = redisTemplate.execute(
+                confirmSeatsScript,
+                keys(showId, seatIds),
+                holdValue(bookingId),
+                bookedValue(bookingId)
+        );
+        return result != null && result == 1;
+    }
+
+    private List<String> keys(UUID showId, List<UUID> seatIds) {
+        return seatIds.stream().map(seatId -> getKey(showId, seatId)).toList();
+    }
+
+    private String holdValue(UUID bookingId) {
+        return "HOLD:" + bookingId;
+    }
+
+    private String bookedValue(UUID bookingId) {
+        return "BOOKED:" + bookingId;
     }
 }

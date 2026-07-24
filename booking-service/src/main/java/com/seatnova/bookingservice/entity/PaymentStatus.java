@@ -7,6 +7,12 @@ import lombok.Setter;
 
 
 public enum PaymentStatus {
-    SUCESSFUL, PENDING, ABORTED
+    SUCESSFUL,
+    PENDING,
+    FAILED,
+    ABORTED,
+    REFUND_PENDING,
+    REFUNDED,
+    REFUND_FAILED
 
 }

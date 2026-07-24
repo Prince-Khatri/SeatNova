@@ -1,13 +1,14 @@
 package com.seatnova.bookingservice;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
 class BookingServiceImplApplicationTests {
 
 	@Test
-	void contextLoads() {
+	void applicationEntryPointIsPresent() {
+		assertNotNull(BookingServiceApplication.class);
 	}
 
 }

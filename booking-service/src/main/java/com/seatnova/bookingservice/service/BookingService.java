@@ -27,4 +27,10 @@ public interface BookingService {
 
     @Transactional
     BookingResponse cancelBooking(UUID id);
+
+    @Transactional
+    BookingResponse completeRefund(UUID id);
+
+    @Transactional
+    BookingResponse failRefund(UUID id);
 }

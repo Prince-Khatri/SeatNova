@@ -1,9 +1,15 @@
 package com.seatnova.bookingservice.config;
 
 import org.springframework.amqp.core.*;
+import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.redis.listener.Topic;
+import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
 
 @Configuration
 public class RabbitMQConfig {
@@ -13,12 +19,16 @@ public class RabbitMQConfig {
     public static final String BOOKING_EXPIRY_EXCHANGE = "seatnova.booking.expiry.exchange";
     public static final String BOOKING_DELAY_EXCHANGE = "seatnova.booking.delay.exchange";
     public static final String PAYMENT_EXCHANGE = "seatnova.payment.exchange";
+    public static final String DEAD_LETTER_EXCHANGE = "seatnova.booking.dlx";
 
     // Queues (owned by Booking Service)
     public static final String PAYMENT_SUCCEEDED_QUEUE = "booking.payment-succeeded.queue";
     public static final String PAYMENT_FAILED_QUEUE = "booking.payment-failed.queue";
+    public static final String REFUND_COMPLETED_QUEUE = "booking.refund-completed.queue";
+    public static final String REFUND_FAILED_QUEUE = "booking.refund-failed.queue";
     public static final String BOOKING_EXPIRY_QUEUE = "seatnova.booking.expiry.queue";
     public static final String BOOKING_DELAY_QUEUE = "seatnova.booking.delay.queue";
+    public static final String DEAD_LETTER_QUEUE = "seatnova.booking.dead-letter.queue";
 
     // Booking Events
     public static final String BOOKING_CREATED_KEY = "booking.created";
@@ -29,6 +39,8 @@ public class RabbitMQConfig {
     // Payment Events
     public static final String PAYMENT_SUCCEEDED_KEY = "payment.succeeded";
     public static final String PAYMENT_FAILED_KEY = "payment.failed";
+    public static final String REFUND_COMPLETED_KEY = "refund.completed";
+    public static final String REFUND_FAILED_KEY = "refund.failed";
 
     @Bean
     public TopicExchange bookingExchange() {
@@ -50,6 +62,7 @@ public class RabbitMQConfig {
     public Queue bookingExpiryQueue(){
         return QueueBuilder
                 .durable(BOOKING_EXPIRY_QUEUE)
+                .deadLetterExchange(DEAD_LETTER_EXCHANGE)
                 .build();
     }
 
@@ -98,6 +111,7 @@ public class RabbitMQConfig {
     public Queue paymentSucceededQueue() {
         return QueueBuilder
                 .durable(PAYMENT_SUCCEEDED_QUEUE)
+                .deadLetterExchange(DEAD_LETTER_EXCHANGE)
                 .build();
     }
 
@@ -105,7 +119,37 @@ public class RabbitMQConfig {
     public Queue paymentFailedQueue() {
         return QueueBuilder
                 .durable(PAYMENT_FAILED_QUEUE)
+                .deadLetterExchange(DEAD_LETTER_EXCHANGE)
                 .build();
+    }
+
+    @Bean
+    public Queue refundCompletedQueue() {
+        return QueueBuilder.durable(REFUND_COMPLETED_QUEUE)
+                .deadLetterExchange(DEAD_LETTER_EXCHANGE)
+                .build();
+    }
+
+    @Bean
+    public Queue refundFailedQueue() {
+        return QueueBuilder.durable(REFUND_FAILED_QUEUE)
+                .deadLetterExchange(DEAD_LETTER_EXCHANGE)
+                .build();
+    }
+
+    @Bean
+    public FanoutExchange deadLetterExchange() {
+        return ExchangeBuilder.fanoutExchange(DEAD_LETTER_EXCHANGE).durable(true).build();
+    }
+
+    @Bean
+    public Queue deadLetterQueue() {
+        return QueueBuilder.durable(DEAD_LETTER_QUEUE).build();
+    }
+
+    @Bean
+    public Binding deadLetterBinding(Queue deadLetterQueue, FanoutExchange deadLetterExchange) {
+        return BindingBuilder.bind(deadLetterQueue).to(deadLetterExchange);
     }
 
     @Bean
@@ -126,5 +170,51 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(paymentFailedQueue)
                 .to(paymentExchange)
                 .with(PAYMENT_FAILED_KEY);
+    }
+
+    @Bean
+    public Binding refundCompletedBinding(Queue refundCompletedQueue, TopicExchange paymentExchange) {
+        return BindingBuilder.bind(refundCompletedQueue)
+                .to(paymentExchange)
+                .with(REFUND_COMPLETED_KEY);
+    }
+
+    @Bean
+    public Binding refundFailedBinding(Queue refundFailedQueue, TopicExchange paymentExchange) {
+        return BindingBuilder.bind(refundFailedQueue)
+                .to(paymentExchange)
+                .with(REFUND_FAILED_KEY);
+    }
+
+    @Bean
+    public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(
+            ConnectionFactory connectionFactory,
+            JacksonJsonMessageConverter converter,
+            @Qualifier("applicationTaskExecutor") ObjectProvider<TaskExecutor> taskExecutor) {
+
+        SimpleRabbitListenerContainerFactory factory =
+                new SimpleRabbitListenerContainerFactory();
+
+        factory.setConnectionFactory(connectionFactory);
+        factory.setMessageConverter(converter);
+        factory.setDefaultRequeueRejected(false);
+        taskExecutor.ifAvailable(factory::setTaskExecutor);
+
+        return factory;
+    }
+
+    @Bean
+    public RabbitTemplate rabbitTemplate(
+            ConnectionFactory connectionFactory,
+            JacksonJsonMessageConverter converter) {
+        RabbitTemplate template = new RabbitTemplate(connectionFactory);
+        template.setMessageConverter(converter);
+        template.setMandatory(true);
+        return template;
+    }
+
+    @Bean
+    public JacksonJsonMessageConverter messageConverter() {
+        return new JacksonJsonMessageConverter();
     }
 }

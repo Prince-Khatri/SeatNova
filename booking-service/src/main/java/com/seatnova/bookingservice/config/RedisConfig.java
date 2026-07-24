@@ -24,4 +24,20 @@ public class RedisConfig {
                 Long.class
         );
     }
+
+    @Bean
+    public RedisScript<Long> confirmSeatsScript() {
+        return RedisScript.of(
+                new ClassPathResource("scripts/confirm-seat.lua"),
+                Long.class
+        );
+    }
+
+    @Bean
+    public RedisScript<Long> releaseSeatsScript() {
+        return RedisScript.of(
+                new ClassPathResource("scripts/release-seat.lua"),
+                Long.class
+        );
+    }
 }

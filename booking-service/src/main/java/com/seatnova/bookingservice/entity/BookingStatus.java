@@ -7,5 +7,10 @@ import lombok.Setter;
 
 
 public enum BookingStatus {
-    HOLD, CONFIRMED, CANCELLED, EXPIRED
+    HOLD,
+    CONFIRMED,
+    CANCELLATION_PENDING,
+    CANCELLED,
+    EXPIRED,
+    REFUND_FAILED
 }

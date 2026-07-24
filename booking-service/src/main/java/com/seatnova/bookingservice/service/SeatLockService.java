@@ -5,10 +5,10 @@ import java.util.UUID;
 
 public interface SeatLockService {
 
-    boolean lockSeats(UUID showId, List<UUID> seatIds);
+    boolean lockSeats(UUID showId, List<UUID> seatIds, UUID bookingId);
 
-    void releaseSeats(UUID showId, List<UUID> seatIds);
+    boolean releaseSeats(UUID showId, List<UUID> seatIds, UUID bookingId);
 
-    void confirmSeats(UUID showId, List<UUID> seatIds);
+    boolean confirmSeats(UUID showId, List<UUID> seatIds, UUID bookingId);
 
 }
