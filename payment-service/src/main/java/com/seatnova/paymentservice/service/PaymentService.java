@@ -6,11 +6,18 @@ import com.seatnova.paymentservice.dto.CreateOrderResponse;
 import com.seatnova.paymentservice.dto.PaymentResponse;
 import com.seatnova.paymentservice.dto.RefundResponse;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 public interface PaymentService {
 
     CreateOrderResponse createOrder(CreateOrderRequest request);
+
+    CreateOrderResponse createOrderFromBooking(
+            UUID bookingId,
+            UUID userId,
+            BigDecimal amount
+    );
 
     PaymentResponse getPayment(UUID bookingId);
 
