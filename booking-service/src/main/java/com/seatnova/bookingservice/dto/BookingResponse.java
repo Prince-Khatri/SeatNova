@@ -23,6 +23,7 @@ public class BookingResponse {
     private BigDecimal totalAmount;
     private BookingStatus bookingStatus;
     private PaymentStatus paymentStatus;
+    private LocalDateTime expiresAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<UUID> seatIds;
@@ -34,6 +35,7 @@ public class BookingResponse {
         this.totalAmount = booking.getTotalAmount();
         this.bookingStatus = booking.getBookingStatus();
         this.paymentStatus = booking.getPaymentStatus();
+        this.expiresAt = booking.getExpiresAt();
         this.createdAt = booking.getCreatedAt();
         this.updatedAt = booking.getUpdatedAt();
         this.seatIds = booking.getBookingSeats()

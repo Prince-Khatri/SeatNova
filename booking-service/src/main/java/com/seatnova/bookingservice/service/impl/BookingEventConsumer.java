@@ -12,11 +12,14 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class BookingEventConsumer {
     private final BookingService bookingService;
+    private final ProcessedEventService processedEventService;
 
     @RabbitListener(queues = RabbitMQConfig.BOOKING_EXPIRY_QUEUE)
     public void processExpiryBooking(Map<String, Object> event){
-        bookingService.expireBooking(
-                EventEnvelope.bookingId(event, RabbitMQConfig.BOOKING_EXPIRY_KEY)
+        processedEventService.process(
+                event,
+                RabbitMQConfig.BOOKING_EXPIRY_KEY,
+                bookingService::expireBooking
         );
     }
 }

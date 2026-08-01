@@ -6,6 +6,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -32,11 +33,15 @@ public class SeatLockServiceImpl implements SeatLockService {
     }
 
     @Override
-    public boolean lockSeats(UUID showId, List<UUID> seatIds, UUID bookingId) {
+    public boolean lockSeats(UUID showId, List<UUID> seatIds, UUID bookingId, Duration ttl) {
+        if (ttl == null || ttl.isZero() || ttl.isNegative()) {
+            throw new IllegalArgumentException("Seat hold TTL must be positive");
+        }
         Long result = redisTemplate.execute(
                 holdSeatsScript,
                 keys(showId, seatIds),
-                holdValue(bookingId)
+                holdValue(bookingId),
+                Long.toString(ttl.toMillis())
         );
         return result != null && result == 1;
     }

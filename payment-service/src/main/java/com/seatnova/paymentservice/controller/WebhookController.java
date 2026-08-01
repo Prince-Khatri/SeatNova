@@ -15,7 +15,9 @@ public class WebhookController {
     @PostMapping("/webhook")
     public ResponseEntity<Void> webhook(
             @RequestBody String payload,
-            @RequestHeader("X-Razorpay-Signature") String signature) {
+            @RequestHeader(
+                    value = "X-Razorpay-Signature",
+                    required = false) String signature) {
 
         paymentService.handleWebhook(payload, signature);
 

@@ -45,6 +45,19 @@ class BookingEventConsumerTest {
     }
 
     @Test
+    void ignoresPreviouslyProcessedEventWithoutRepeatingDomainWork() {
+        Map<String, Object> event = Map.of(
+                "eventId", "event-duplicate",
+                "eventType", "booking.created");
+        when(processedEvents.existsById("event-duplicate")).thenReturn(true);
+
+        consumer.bookingCreatedEvent(event);
+
+        verify(paymentService, never()).createOrderFromBooking(any(), any(), any());
+        verify(processedEvents, never()).saveAndFlush(any());
+    }
+
+    @Test
     void doesNotMarkFailedWorkAsProcessed() {
         UUID bookingId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();

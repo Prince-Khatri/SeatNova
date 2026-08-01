@@ -40,8 +40,8 @@ public class PaymentServiceImpl implements PaymentService {
     private boolean mockEnabled;
 
     /**
-     * The REST endpoint is intentionally a lookup/continuation operation now.
-     * Booking facts arrive only through booking.created.
+     * Backs the legacy POST /payments/order route as a lookup/continuation
+     * operation. Payment initialization happens only from booking.created.
      */
     @Override
     @Transactional(readOnly = true)
@@ -49,8 +49,10 @@ public class PaymentServiceImpl implements PaymentService {
         UUID bookingId = requireBookingId(request == null ? null : request.getBookingId());
         return paymentRepository.findByBookingId(bookingId)
                 .map(this::mapCreateOrderResponse)
-                .orElseThrow(() -> new PaymentException(
-                        "Payment has not been initialized; wait for booking.created"));
+                .orElseThrow(() -> new PaymentNotFoundException(
+                        "Payment order is not initialized for booking "
+                                + bookingId
+                                + "; wait for booking.created before continuing"));
     }
 
     @Override
@@ -173,6 +175,9 @@ public class PaymentServiceImpl implements PaymentService {
         if (mockEnabled) {
             return;
         }
+        if (signature == null || signature.isBlank()) {
+            throw new PaymentException("Razorpay webhook signature is required");
+        }
         RazorpayService razorpay = getRazorpayService();
         if (!razorpay.verifyWebhook(payload, signature)) {
             throw new PaymentException("Invalid Razorpay webhook signature");
@@ -211,13 +216,12 @@ public class PaymentServiceImpl implements PaymentService {
                 .orElseThrow(() -> new PaymentNotFoundException(
                         "Payment not found for Razorpay order: " + razorpayOrderId));
         if (payment.getStatus() == BookingPaymentStatus.SUCCESS) {
-            eventPublisher.publishPaymentSucceeded(payment.getBookingId(), successData(payment));
             return;
         }
         if (payment.getStatus() == BookingPaymentStatus.REFUNDED
                 || payment.getStatus() == BookingPaymentStatus.FAILED) {
-            throw new InvalidPaymentException(
-                    "Cannot mark payment SUCCESS from state: " + payment.getStatus());
+            // A delayed or out-of-order capture must not reverse a terminal state.
+            return;
         }
         payment.setRazorpayPaymentId(razorpayPaymentId);
         payment.setMethod(parsePaymentMethod(method));
@@ -233,10 +237,6 @@ public class PaymentServiceImpl implements PaymentService {
                 .orElseThrow(() -> new PaymentNotFoundException(
                         "Payment not found for Razorpay order: " + razorpayOrderId));
         if (payment.getStatus() == BookingPaymentStatus.FAILED) {
-            eventPublisher.publishPaymentFailed(
-                    payment.getBookingId(),
-                    reason,
-                    failureData(payment.getId(), payment.getUserId(), payment.getRazorpayOrderId()));
             return;
         }
         if (payment.getStatus() == BookingPaymentStatus.SUCCESS
@@ -339,7 +339,8 @@ public class PaymentServiceImpl implements PaymentService {
     private CreateOrderResponse mapCreateOrderResponse(Payment payment) {
         return CreateOrderResponse.builder()
                 .message(payment.getStatus() == BookingPaymentStatus.SUCCESS
-                        ? "Payment successful" : "Payment order created")
+                        ? "Payment already successful; no continuation is required"
+                        : "Payment order ready for continuation")
                 .razorpayOrderId(payment.getRazorpayOrderId())
                 .amount(payment.getAmount())
                 .currency(payment.getCurrency())

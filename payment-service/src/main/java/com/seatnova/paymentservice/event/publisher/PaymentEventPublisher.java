@@ -10,6 +10,9 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -57,6 +60,12 @@ public class PaymentEventPublisher {
         event.put("bookingId", bookingId.toString());
         event.put("data", normalize(data));
 
+        // #region agent log
+        agentLog("initial", "H1", "PaymentEventPublisher.java:63", "payment event prepared",
+                "\"eventId\":\"" + event.get("eventId") + "\",\"eventType\":\"" + eventType
+                        + "\",\"bookingId\":\"" + bookingId + "\",\"transactionActive\":"
+                        + TransactionSynchronizationManager.isActualTransactionActive());
+        // #endregion
         Runnable send = () -> publishConfirmed(eventType, event);
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             send.run();
@@ -72,6 +81,11 @@ public class PaymentEventPublisher {
 
     private void publishConfirmed(String eventType, Map<String, Object> event) {
         CorrelationData correlation = new CorrelationData((String) event.get("eventId"));
+        // #region agent log
+        agentLog("initial", "H1", "PaymentEventPublisher.java:84", "sending payment event",
+                "\"eventId\":\"" + correlation.getId() + "\",\"eventType\":\"" + eventType
+                        + "\",\"bookingId\":\"" + event.get("bookingId") + "\"");
+        // #endregion
         rabbitTemplate.convertAndSend(
                 RabbitMQConfig.PAYMENT_EXCHANGE,
                 eventType,
@@ -79,6 +93,11 @@ public class PaymentEventPublisher {
                 correlation);
         try {
             CorrelationData.Confirm confirm = correlation.getFuture().get(5, TimeUnit.SECONDS);
+            // #region agent log
+            agentLog("initial", "H1", "PaymentEventPublisher.java:96", "payment event broker confirm",
+                    "\"eventId\":\"" + correlation.getId() + "\",\"ack\":" + confirm.ack()
+                            + ",\"returned\":" + (correlation.getReturned() != null));
+            // #endregion
             if (!confirm.ack()) {
                 throw new AmqpException(
                         "Broker rejected event " + correlation.getId() + ": " + confirm.reason());
@@ -111,5 +130,20 @@ public class PaymentEventPublisher {
             return value.toString();
         }
         return value;
+    }
+
+    private static void agentLog(String runId, String hypothesisId, String location, String message, String data) {
+        try {
+            Files.writeString(
+                    Path.of("/Users/prince-khatri/Documents/Learning/seatnova/.cursor/debug-e8e1e2.log"),
+                    "{\"sessionId\":\"e8e1e2\",\"runId\":\"" + runId + "\",\"hypothesisId\":\""
+                            + hypothesisId + "\",\"location\":\"" + location + "\",\"message\":\""
+                            + message + "\",\"data\":{" + data + "},\"timestamp\":"
+                            + System.currentTimeMillis() + "}\n",
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND);
+        } catch (Exception ignored) {
+            // Debug instrumentation must never affect the payment lifecycle.
+        }
     }
 }

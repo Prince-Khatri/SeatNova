@@ -22,7 +22,7 @@ final class EventEnvelope {
         return event;
     }
 
-    static UUID bookingId(Map<String, Object> event, String expectedType) {
+    static ParsedEvent parse(Map<String, Object> event, String expectedType) {
         if (event == null) {
             throw malformed("Event payload is required", null);
         }
@@ -37,9 +37,9 @@ final class EventEnvelope {
         }
 
         try {
-            UUID.fromString(eventId);
+            UUID parsedEventId = UUID.fromString(eventId);
             Instant.parse(occurredAt);
-            return UUID.fromString(bookingId);
+            return new ParsedEvent(parsedEventId, eventType, UUID.fromString(bookingId));
         } catch (IllegalArgumentException | DateTimeParseException exception) {
             throw malformed("Invalid UUID or occurredAt in event envelope", exception);
         }
@@ -55,5 +55,8 @@ final class EventEnvelope {
 
     private static AmqpRejectAndDontRequeueException malformed(String message, Throwable cause) {
         return new AmqpRejectAndDontRequeueException(message, cause);
+    }
+
+    record ParsedEvent(UUID eventId, String eventType, UUID bookingId) {
     }
 }

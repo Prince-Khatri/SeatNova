@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskExecutor;
 
 @Configuration
@@ -190,13 +191,15 @@ public class RabbitMQConfig {
     public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(
             ConnectionFactory connectionFactory,
             JacksonJsonMessageConverter converter,
-            @Qualifier("applicationTaskExecutor") ObjectProvider<TaskExecutor> taskExecutor) {
+            @Qualifier("applicationTaskExecutor") ObjectProvider<TaskExecutor> taskExecutor,
+            @Value("${spring.rabbitmq.listener.simple.auto-startup:true}") boolean autoStartup) {
 
         SimpleRabbitListenerContainerFactory factory =
                 new SimpleRabbitListenerContainerFactory();
 
         factory.setConnectionFactory(connectionFactory);
         factory.setMessageConverter(converter);
+        factory.setAutoStartup(autoStartup);
         factory.setDefaultRequeueRejected(false);
         taskExecutor.ifAvailable(factory::setTaskExecutor);
 

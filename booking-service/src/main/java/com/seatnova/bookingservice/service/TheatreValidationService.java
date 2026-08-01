@@ -1,9 +1,9 @@
 package com.seatnova.bookingservice.service;
 
+import com.seatnova.bookingservice.dto.ShowAvailability;
+
 import java.util.UUID;
 
 public interface TheatreValidationService {
-    boolean validateSeatId(UUID seatId);
-
-    boolean validateShowId(UUID seatId);
+    ShowAvailability getAvailability(UUID showId);
 }

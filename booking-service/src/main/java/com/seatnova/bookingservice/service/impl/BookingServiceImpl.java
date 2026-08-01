@@ -2,14 +2,17 @@ package com.seatnova.bookingservice.service.impl;
 
 import com.seatnova.bookingservice.dto.BookingRequest;
 import com.seatnova.bookingservice.dto.BookingResponse;
+import com.seatnova.bookingservice.dto.ShowAvailability;
 import com.seatnova.bookingservice.entity.Booking;
 import com.seatnova.bookingservice.entity.BookingSeat;
 import com.seatnova.bookingservice.entity.BookingStatus;
 import com.seatnova.bookingservice.entity.PaymentStatus;
 import com.seatnova.bookingservice.repository.BookingRepository;
+import com.seatnova.bookingservice.exception.InvalidBookingRequestException;
 import com.seatnova.bookingservice.service.BookingEventPublisher;
 import com.seatnova.bookingservice.service.BookingService;
 import com.seatnova.bookingservice.service.SeatLockService;
+import com.seatnova.bookingservice.service.TheatreValidationService;
 import com.seatnova.bookingservice.service.UserValidationService;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
@@ -20,9 +23,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -34,16 +43,19 @@ public class BookingServiceImpl implements BookingService {
     private final BookingRepository bookingRepository;
     private final SeatLockService seatLockService;
     private final UserValidationService userValidationService;
+    private final TheatreValidationService theatreValidationService;
     private final BookingEventPublisher bookingEventPublisher;
 
     public BookingServiceImpl(
             BookingRepository bookingRepository,
             SeatLockService seatLockService,
             @Qualifier("userDummyValidationService") UserValidationService userValidationService,
+            TheatreValidationService theatreValidationService,
             BookingEventPublisher bookingEventPublisher) {
         this.bookingRepository = bookingRepository;
         this.seatLockService = seatLockService;
         this.userValidationService = userValidationService;
+        this.theatreValidationService = theatreValidationService;
         this.bookingEventPublisher = bookingEventPublisher;
     }
 
@@ -54,8 +66,26 @@ public class BookingServiceImpl implements BookingService {
             throw new EntityNotFoundException("User doesn't exist with userId: " + request.getUserId());
         }
 
+        List<UUID> requestedSeatIds = request.getSeatIds();
+        Set<UUID> uniqueSeatIds = new HashSet<>(requestedSeatIds);
+        if (uniqueSeatIds.size() != requestedSeatIds.size()) {
+            throw new InvalidBookingRequestException("seatIds must be unique");
+        }
+
+        ShowAvailability availability = theatreValidationService.getAvailability(request.getShowId());
+        validateAvailability(availability, requestedSeatIds);
+        BigDecimal authoritativeTotal = availability.basePrice()
+                .multiply(BigDecimal.valueOf(requestedSeatIds.size()));
+        if (request.getTotalAmount().compareTo(authoritativeTotal) != 0) {
+            throw new InvalidBookingRequestException(
+                    "Submitted totalAmount does not match the current show price"
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now();
         Booking booking = new Booking(request);
-        booking.setExpiresAt(LocalDateTime.now().plus(HOLD_DURATION));
+        booking.setTotalAmount(authoritativeTotal);
+        booking.setExpiresAt(now.plus(HOLD_DURATION));
         booking.setBookingStatus(BookingStatus.HOLD);
         booking.setPaymentStatus(PaymentStatus.PENDING);
         booking.setBookingSeats(request.getSeatIds().stream().map(seatId -> {
@@ -69,7 +99,8 @@ public class BookingServiceImpl implements BookingService {
         boolean locked = seatLockService.lockSeats(
                 savedBooking.getShowId(),
                 seatIds(savedBooking),
-                savedBooking.getId()
+                savedBooking.getId(),
+                HOLD_DURATION
         );
         if (!locked) {
             throw new IllegalStateException("One or more seats are not available");
@@ -99,6 +130,13 @@ public class BookingServiceImpl implements BookingService {
     @Override
     public BookingResponse confirmBooking(UUID id) {
         Booking booking = findForUpdate(id);
+        // #region agent log
+        agentLog("initial", "H4", "BookingServiceImpl.java:135", "booking confirmation entered",
+                "\"bookingId\":\"" + id + "\",\"bookingStatus\":\"" + booking.getBookingStatus()
+                        + "\",\"paymentStatus\":\"" + booking.getPaymentStatus()
+                        + "\",\"expiresAt\":\"" + booking.getExpiresAt()
+                        + "\",\"expiredNow\":" + booking.getExpiresAt().isBefore(LocalDateTime.now()));
+        // #endregion
 
         if (booking.getBookingStatus() == BookingStatus.CONFIRMED) {
             return new BookingResponse(booking);
@@ -125,11 +163,24 @@ public class BookingServiceImpl implements BookingService {
         if (booking.getBookingStatus() != BookingStatus.HOLD) {
             return new BookingResponse(booking);
         }
-        if (!seatLockService.confirmSeats(booking.getShowId(), seatIds(booking), booking.getId())) {
-            throw new IllegalStateException("Booking no longer owns all held seats");
+        boolean seatsConfirmed = seatLockService.confirmSeats(
+                booking.getShowId(), seatIds(booking), booking.getId());
+        // #region agent log
+        agentLog("initial", "H4", "BookingServiceImpl.java:170", "seat confirmation attempted",
+                "\"bookingId\":\"" + id + "\",\"seatCount\":" + booking.getBookingSeats().size()
+                        + ",\"seatsConfirmed\":" + seatsConfirmed);
+        // #endregion
+        if (!seatsConfirmed) {
+            transitionToRefund(booking);
+            return new BookingResponse(booking);
         }
         booking.setBookingStatus(BookingStatus.CONFIRMED);
-        booking.setPaymentStatus(PaymentStatus.SUCESSFUL);
+        booking.setPaymentStatus(PaymentStatus.SUCCESSFUL);
+        // #region agent log
+        agentLog("initial", "H5", "BookingServiceImpl.java:181", "booking confirmation state updated",
+                "\"bookingId\":\"" + id + "\",\"bookingStatus\":\"" + booking.getBookingStatus()
+                        + "\",\"paymentStatus\":\"" + booking.getPaymentStatus() + "\"");
+        // #endregion
         return new BookingResponse(booking);
     }
 
@@ -229,6 +280,25 @@ public class BookingServiceImpl implements BookingService {
         );
     }
 
+    private void validateAvailability(ShowAvailability availability, List<UUID> requestedSeatIds) {
+        if (!"ACTIVE".equalsIgnoreCase(availability.status())) {
+            throw new InvalidBookingRequestException("Show is not active");
+        }
+        if (!availability.startTime().isAfter(LocalDateTime.now())) {
+            throw new InvalidBookingRequestException("Show has already started");
+        }
+        if (!availability.seatIds().containsAll(requestedSeatIds)) {
+            throw new InvalidBookingRequestException("One or more seats do not belong to the show's screen");
+        }
+    }
+
+    private void transitionToRefund(Booking booking) {
+        seatLockService.releaseSeats(booking.getShowId(), seatIds(booking), booking.getId());
+        booking.setBookingStatus(BookingStatus.CANCELLATION_PENDING);
+        booking.setPaymentStatus(PaymentStatus.REFUND_PENDING);
+        requestRefund(booking);
+    }
+
     private Booking find(UUID id) {
         return bookingRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Booking not found with id: " + id));
@@ -244,6 +314,9 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private void releaseRedisHoldOnRollback(Booking booking) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
@@ -252,5 +325,20 @@ public class BookingServiceImpl implements BookingService {
                 }
             }
         });
+    }
+
+    private static void agentLog(String runId, String hypothesisId, String location, String message, String data) {
+        try {
+            Files.writeString(
+                    Path.of("/Users/prince-khatri/Documents/Learning/seatnova/.cursor/debug-e8e1e2.log"),
+                    "{\"sessionId\":\"e8e1e2\",\"runId\":\"" + runId + "\",\"hypothesisId\":\""
+                            + hypothesisId + "\",\"location\":\"" + location + "\",\"message\":\""
+                            + message + "\",\"data\":{" + data + "},\"timestamp\":"
+                            + System.currentTimeMillis() + "}\n",
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND);
+        } catch (Exception ignored) {
+            // Debug instrumentation must never affect booking transitions.
+        }
     }
 }

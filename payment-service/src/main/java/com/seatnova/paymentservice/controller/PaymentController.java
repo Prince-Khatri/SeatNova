@@ -16,8 +16,12 @@ public class PaymentController {
 
     private final PaymentService paymentService;
 
+    /**
+     * Looks up the payment order initialized by booking.created so a client can
+     * continue payment. The legacy route and DTO names remain API-compatible.
+     */
     @PostMapping("/order")
-    public ResponseEntity<CreateOrderResponse> createOrder(
+    public ResponseEntity<CreateOrderResponse> lookupOrderForContinuation(
             @RequestBody @Valid CreateOrderRequest request) {
 
         return ResponseEntity.ok(
