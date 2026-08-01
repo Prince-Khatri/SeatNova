@@ -4,13 +4,12 @@ import com.seatnova.movieservice.dto.MovieRequest;
 import com.seatnova.movieservice.dto.MovieResponse;
 import com.seatnova.movieservice.entity.Movie;
 import com.seatnova.movieservice.entity.MovieStatus;
+import com.seatnova.movieservice.exception.MovieNotFoundException;
 import com.seatnova.movieservice.repository.MovieRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -32,51 +31,62 @@ public class MovieService {
     }
 
     public MovieResponse updateMovie(UUID id, @Valid MovieRequest movieRequest) {
+        Movie movie = findMovie(id);
+
         // preparing if the genres or languages doesn't exist.
         movieRequest.setGenres(this.genreService.saveGenre(movieRequest.getGenres()));
         movieRequest.setLanguages(this.languageService.saveLanguage(movieRequest.getLanguages()));
 
-        Movie movie = this.movieRepository.findFirstById(id);
-        if(movie==null) return null;
+        movie.setTitle(movieRequest.getTitle());
+        movie.setDescription(movieRequest.getDescription());
+        movie.setDuration(movieRequest.getDuration());
+        movie.setReleaseDate(movieRequest.getReleaseDate());
+        movie.setCertificate(movieRequest.getCertificate());
+        movie.setPosterUrl(movieRequest.getPosterUrl());
+        movie.setTrailerUrl(movieRequest.getTrailerUrl());
+        movie.setGenres(movieRequest.getGenres());
+        movie.setLanguages(movieRequest.getLanguages());
 
-        return new MovieResponse(this.movieRepository.save(new Movie(movieRequest)));
+        return new MovieResponse(this.movieRepository.save(movie));
     }
 
     public void deleteMovie(UUID id) {
-        Movie movie = this.movieRepository.findFirstById(id);
-        if(movie==null) return;
-        this.movieRepository.delete(movie);
+        this.movieRepository.delete(findMovie(id));
     }
 
     public MovieResponse updateStatus(UUID id, MovieStatus status) {
-        Movie movie = this.movieRepository.findFirstById(id);
-        if(movie==null) return null;
+        Movie movie = findMovie(id);
         movie.setStatus(status);
         return new MovieResponse(movieRepository.save(movie));
     }
 
-    public List<MovieResponse> getMovies(MovieStatus status, String language, String genres) {
-        List<Movie> movies = this.movieRepository.findAllByStatusAndLanguagesAndGenres(status, language, genres);
-        System.out.println("hello");
-        for (Movie m:movies)
-            System.out.println(m);
-        return this.prepareResponse(movies);
+    public List<MovieResponse> getMovies(String title, MovieStatus status, String language, String genre) {
+        return prepareResponse(
+                this.movieRepository.findAllByFilters(normalize(title), status, normalize(language), normalize(genre))
+        );
     }
 
-    private @NonNull List<MovieResponse> prepareResponse(List<Movie> movies) {
-        List<MovieResponse> movieResponsesList=new ArrayList<>();
-        for(Movie m:movies) {
-            movieResponsesList.add(new MovieResponse(m));
-        }
-        return movieResponsesList;
+    private List<MovieResponse> prepareResponse(List<Movie> movies) {
+        return movies.stream().map(MovieResponse::new).toList();
     }
 
     public MovieResponse getMovie(UUID id) {
-        return new MovieResponse(this.movieRepository.findFirstById(id));
+        return new MovieResponse(findMovie(id));
     }
 
     public List<MovieResponse> searchMovie(String title) {
-        System.out.println(title);
-        return prepareResponse(this.movieRepository.findAllByTitleLikeIgnoreCase("%"+title+"%"));
+        return getMovies(title, null, null, null);
+    }
+
+    private Movie findMovie(UUID id) {
+        Movie movie = this.movieRepository.findFirstById(id);
+        if (movie == null) {
+            throw new MovieNotFoundException(id);
+        }
+        return movie;
+    }
+
+    private String normalize(String value) {
+        return value == null || value.isBlank() ? "" : value.trim();
     }
 }

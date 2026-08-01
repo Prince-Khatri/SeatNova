@@ -46,11 +46,12 @@ public class MovieController {
 
     @GetMapping
     public ResponseEntity<List<MovieResponse>> getMovies(
+            @RequestParam(required = false) String title,
             @RequestParam(required = false) MovieStatus status,
             @RequestParam(required = false) String language,
             @RequestParam(required = false) String genre
     ){
-        return ResponseEntity.ok(movieService.getMovies(status, language, genre));
+        return ResponseEntity.ok(movieService.getMovies(title, status, language, genre));
 
     }
 
