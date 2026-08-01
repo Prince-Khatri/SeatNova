@@ -1,0 +1,36 @@
+info:
+  name: 03 Create Theatre
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: http://localhost:8083/api/v1/theatres
+  body:
+    type: json
+    data: |-
+      {
+        "name": "PVR Phoenix",
+        "city": "Mumbai",
+        "address": "Lower Parel, Mumbai"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("theatreId", res.body.id);
+        console.log("theatreId =", res.body.id);
+    - type: tests
+      code: |-
+        test("theatre created", function () {
+          expect(res.status).to.be.oneOf([200, 201]);
+          expect(res.body.id).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

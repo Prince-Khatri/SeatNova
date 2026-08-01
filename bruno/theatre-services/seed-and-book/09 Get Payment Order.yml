@@ -1,0 +1,26 @@
+info:
+  name: 09 Get Payment Order
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: http://localhost:8085/payments/order
+  body:
+    type: json
+    data: |-
+      {
+        "bookingId": "{{bookingId}}"
+      }
+  auth: inherit
+
+docs: |-
+  `POST /payments/order` is a lookup, not a creator. It returns the payment
+  initialised by the `booking.created` event. If called too early it returns
+  "Payment has not been initialized; wait for booking.created".
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

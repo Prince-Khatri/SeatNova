@@ -1,0 +1,29 @@
+info:
+  name: seed-and-book
+  type: folder
+  seq: 10
+
+request:
+  auth: inherit
+
+docs: |-
+  # Seed & Booking flow
+
+  Runs the full data seed and booking journey in order. Use "Run folder"
+  (sequence order) so runtime variables captured by each request are available
+  to the next one.
+
+  Order:
+  1. Create Movie          -> movieId
+  2. Set Movie RUNNING
+  3. Create Theatre        -> theatreId
+  4. Create Screen         -> screenId
+  5. Create Seats          -> seatId1, seatId2
+  6. Create Show           -> showId
+  7. Create Booking (HOLD) -> bookingId
+  8. Get Payment           (needs RabbitMQ; payment is initialised async)
+  9. Get/Create Payment Order
+  10. Get Bookings by User
+
+  These requests hit the services DIRECTLY (movie 8081, theatre 8083,
+  booking 8082, payment 8085) to skip gateway auth while seeding.

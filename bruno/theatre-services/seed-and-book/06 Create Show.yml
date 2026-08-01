@@ -1,0 +1,39 @@
+info:
+  name: 06 Create Show
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: http://localhost:8083/api/v1/shows
+  body:
+    type: json
+    data: |-
+      {
+        "movieId": "{{movieId}}",
+        "screenId": "{{screenId}}",
+        "startTime": "2026-08-01T18:30:00",
+        "endTime": "2026-08-01T21:00:00",
+        "language": "Hindi",
+        "basePrice": 350.00
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("showId", res.body.id);
+        console.log("showId =", res.body.id);
+    - type: tests
+      code: |-
+        test("show created", function () {
+          expect(res.status).to.be.oneOf([200, 201]);
+          expect(res.body.id).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

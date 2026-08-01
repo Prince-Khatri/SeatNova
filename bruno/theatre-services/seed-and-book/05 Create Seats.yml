@@ -1,0 +1,41 @@
+info:
+  name: 05 Create Seats
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: http://localhost:8083/api/v1/screens/{{screenId}}/seats
+  body:
+    type: json
+    data: |-
+      [
+        { "rowLabel": "A", "seatNumber": 1, "seatType": "STANDARD" },
+        { "rowLabel": "A", "seatNumber": 2, "seatType": "STANDARD" },
+        { "rowLabel": "A", "seatNumber": 3, "seatType": "PREMIUM" },
+        { "rowLabel": "B", "seatNumber": 1, "seatType": "PREMIUM" },
+        { "rowLabel": "B", "seatNumber": 2, "seatType": "VIP" },
+        { "rowLabel": "B", "seatNumber": 3, "seatType": "VIP" }
+      ]
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const seats = res.body;
+        bru.setVar("seatId1", seats[0].id);
+        bru.setVar("seatId2", seats[1].id);
+        console.log("seatId1 =", seats[0].id, "seatId2 =", seats[1].id);
+    - type: tests
+      code: |-
+        test("seats created", function () {
+          expect(res.status).to.be.oneOf([200, 201]);
+          expect(res.body.length).to.be.above(1);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

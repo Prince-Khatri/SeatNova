@@ -1,0 +1,20 @@
+info:
+  name: 08 Get Payment
+  type: http
+  seq: 8
+
+http:
+  method: GET
+  url: http://localhost:8085/payments/{{bookingId}}
+  auth: inherit
+
+docs: |-
+  Payment is initialised asynchronously by the `booking.created` RabbitMQ
+  consumer. If this 404s / errors, wait a second and retry — RabbitMQ must be
+  running. With `payment.gateway.mock-enabled=true` the payment auto-succeeds.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

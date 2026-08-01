@@ -1,0 +1,36 @@
+info:
+  name: 04 Create Screen
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: http://localhost:8083/api/v1/screens
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Screen 1",
+        "totalSeats": 6,
+        "theatreId": "{{theatreId}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("screenId", res.body.id);
+        console.log("screenId =", res.body.id);
+    - type: tests
+      code: |-
+        test("screen created", function () {
+          expect(res.status).to.be.oneOf([200, 201]);
+          expect(res.body.id).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

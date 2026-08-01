@@ -1,0 +1,40 @@
+info:
+  name: 07 Create Booking
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: http://localhost:8082/bookings
+  body:
+    type: json
+    data: |-
+      {
+        "userId": "550e8400-e29b-41d4-a716-446655440000",
+        "showId": "{{showId}}",
+        "totalAmount": 700.00,
+        "seatIds": ["{{seatId1}}", "{{seatId2}}"]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("userId", "550e8400-e29b-41d4-a716-446655440000");
+    - type: after-response
+      code: |-
+        bru.setVar("bookingId", res.body.id);
+        console.log("bookingId =", res.body.id, "status =", res.body.bookingStatus);
+    - type: tests
+      code: |-
+        test("booking created on HOLD", function () {
+          expect(res.status).to.be.oneOf([200, 201]);
+          expect(res.body.bookingStatus).to.equal("HOLD");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

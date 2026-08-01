@@ -1,0 +1,42 @@
+info:
+  name: 01 Create Movie
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8081/movies
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Inception",
+        "description": "A thief who steals corporate secrets through dream-sharing technology.",
+        "duration": 148,
+        "releaseDate": "2010-07-16",
+        "certificate": "UA",
+        "posterUrl": "https://image.tmdb.org/t/p/w500/inception.jpg",
+        "trailerUrl": "https://www.youtube.com/watch?v=YoHD9XEInc0",
+        "languages": [{ "name": "English" }, { "name": "Hindi" }],
+        "genres": [{ "name": "SCI_FI" }, { "name": "ACTION" }]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("movieId", res.body.id);
+        console.log("movieId =", res.body.id);
+    - type: tests
+      code: |-
+        test("movie created", function () {
+          expect(res.status).to.be.oneOf([200, 201]);
+          expect(res.body.id).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
