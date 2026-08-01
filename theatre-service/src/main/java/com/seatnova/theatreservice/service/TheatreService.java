@@ -3,6 +3,7 @@ package com.seatnova.theatreservice.service;
 import com.seatnova.theatreservice.controller.dto.TheatreRequest;
 import com.seatnova.theatreservice.controller.dto.TheatreResponse;
 import com.seatnova.theatreservice.entity.Theatre;
+import com.seatnova.theatreservice.exception.ResourceNotFoundException;
 import com.seatnova.theatreservice.repository.TheatreRepository;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
@@ -27,7 +28,8 @@ public class TheatreService {
 
     @Transactional(readOnly = true)
     public TheatreResponse getTheatre(UUID id) {
-        return mapToResponse(theatreRepository.findById(id).orElseThrow());
+        return mapToResponse(theatreRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Theatre not found with id: " + id)));
     }
 
     @Transactional(readOnly = true)
@@ -38,13 +40,16 @@ public class TheatreService {
     }
 
     public void deleteTheatre(UUID id) {
+        if (!theatreRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Theatre not found with id: " + id);
+        }
         theatreRepository.deleteById(id);
     }
 
     @Transactional
     public TheatreResponse updateTheatre(UUID id, TheatreRequest request) {
         Theatre theatre = theatreRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Theatre not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Theatre not found with id: " + id));
 
         modelMapper.map(request, theatre);
 

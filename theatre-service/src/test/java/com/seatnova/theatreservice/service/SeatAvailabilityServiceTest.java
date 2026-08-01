@@ -32,4 +32,28 @@ class SeatAvailabilityServiceTest {
         verify(valueOperations).setIfAbsent(key, "AVAILABLE");
         assertEquals(key, SeatAvailabilityService.key(showId, seat.getId()));
     }
+
+    @Test
+    void returnsRedisStatusAndFailsClosedWhenStatusIsMissing() {
+        StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
+        @SuppressWarnings("unchecked")
+        ValueOperations<String, String> valueOperations = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        SeatAvailabilityService service = new SeatAvailabilityService(redisTemplate);
+        UUID showId = UUID.randomUUID();
+        UUID availableSeatId = UUID.randomUUID();
+        UUID heldSeatId = UUID.randomUUID();
+        UUID bookedSeatId = UUID.randomUUID();
+        UUID missingSeatId = UUID.randomUUID();
+        when(valueOperations.get(SeatAvailabilityService.key(showId, availableSeatId))).thenReturn("AVAILABLE");
+        when(valueOperations.get(SeatAvailabilityService.key(showId, heldSeatId)))
+                .thenReturn("HOLD:" + UUID.randomUUID());
+        when(valueOperations.get(SeatAvailabilityService.key(showId, bookedSeatId)))
+                .thenReturn("BOOKED:" + UUID.randomUUID());
+
+        assertEquals("AVAILABLE", service.getStatus(showId, availableSeatId));
+        assertEquals("HELD", service.getStatus(showId, heldSeatId));
+        assertEquals("BOOKED", service.getStatus(showId, bookedSeatId));
+        assertEquals("UNAVAILABLE", service.getStatus(showId, missingSeatId));
+    }
 }

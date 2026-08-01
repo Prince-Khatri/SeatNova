@@ -2,7 +2,7 @@ package com.seatnova.theatreservice.controller;
 
 import com.seatnova.theatreservice.controller.dto.ShowRequest;
 import com.seatnova.theatreservice.controller.dto.ShowResponse;
-import com.seatnova.theatreservice.entity.Show;
+import com.seatnova.theatreservice.controller.dto.ShowAvailabilityResponse;
 import com.seatnova.theatreservice.service.ShowService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,8 +31,14 @@ public class ShowController {
     }
 
     @GetMapping("/{id}/validate")
-    public ResponseEntity<?> validateShow(@PathVariable UUID id){
+    public ResponseEntity<Boolean> validateShow(@PathVariable UUID id){
         return ResponseEntity.ok(showService.validateShow(id));
+    }
+
+    @GetMapping("/{id}/availability")
+    public ResponseEntity<ShowAvailabilityResponse> getAvailability(@PathVariable UUID id) {
+        System.out.println("ID: " + id);
+        return ResponseEntity.ok(showService.getAvailability(id));
     }
 
     @GetMapping("/movie/{movieId}")

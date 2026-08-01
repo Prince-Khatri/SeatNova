@@ -8,7 +8,13 @@ import lombok.Setter;
 import java.util.UUID;
 
 @Entity
-@Table(name="seats")
+@Table(
+        name = "seats",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_seats_screen_seat_number",
+                columnNames = {"screen_id", "seat_number"}
+        )
+)
 @Getter
 @Setter
 @NoArgsConstructor

@@ -12,6 +12,8 @@ import com.seatnova.theatreservice.repository.ScreenRepository;
 import com.seatnova.theatreservice.repository.SeatRepository;
 import com.seatnova.theatreservice.repository.ShowRepository;
 import com.seatnova.theatreservice.repository.TheatreRepository;
+import com.seatnova.theatreservice.exception.ConflictException;
+import com.seatnova.theatreservice.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
@@ -36,7 +38,8 @@ public class ScreenService {
     public ScreenResponse createScreen(ScreenRequest request) {
         // Validate theatre exists (Microservice note: Call TheatreService via Feign)
         Theatre theatre = theatreRepository.findById(request.getTheatreId())
-                .orElseThrow(() -> new RuntimeException("Theatre not found"));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Theatre not found with id: " + request.getTheatreId()));
 
         Screen screen = modelMapper.map(request, Screen.class);
         screen.setTheatre(theatre);
@@ -46,7 +49,8 @@ public class ScreenService {
 
     @Transactional(readOnly = true)
     public ScreenResponse getScreen(UUID id) {
-        return mapToResponse(screenRepository.findById(id).orElseThrow());
+        return mapToResponse(screenRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Screen not found with id: " + id)));
     }
 
     @Transactional(readOnly = true)
@@ -60,7 +64,7 @@ public class ScreenService {
     public List<SeatResponse> addSeats(UUID screenId, List<SeatRequest> requests) {
         // 1. Fetch the Screen (throws exception if not found)
         Screen screen = screenRepository.findById(screenId)
-                .orElseThrow(() -> new RuntimeException("Screen not found with id: " + screenId));
+                .orElseThrow(() -> new ResourceNotFoundException("Screen not found with id: " + screenId));
 
         // 2. Fetch existing seat numbers for this screen to prevent duplicates
         List<Seat> existingSeats = seatRepository.findByScreenId(screenId);
@@ -74,10 +78,10 @@ public class ScreenService {
 
         // 3. Associate seats with the screen and validate
         for (Seat seat : seats) {
-//            if (existingNumbers.contains(seat.getSeatNumber())) {
-//                throw new IllegalArgumentException("Seat number " + seat.getSeatNumber() +
-//                        " already exists in screen " + screenId);
-//            }
+            if (existingNumbers.contains(seat.getSeatNumber())) {
+                throw new ConflictException("Seat number " + seat.getSeatNumber()
+                        + " already exists in screen " + screenId);
+            }
             seat.setScreen(screen); // Set the relationship
             existingNumbers.add(seat.getSeatNumber()); // Update set for subsequent checks
         }

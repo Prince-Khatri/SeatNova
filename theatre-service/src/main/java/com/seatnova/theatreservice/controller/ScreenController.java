@@ -39,7 +39,7 @@ public class ScreenController {
     @PostMapping("/{screenId}/seats")
     public ResponseEntity<List<SeatResponse>> addSeatsToScreen(
             @PathVariable UUID screenId,
-            @RequestBody List<SeatRequest> seats) {
+            @Valid @RequestBody List<@Valid SeatRequest> seats) {
         return ResponseEntity.status(HttpStatus.CREATED).body(screenService.addSeats(screenId, seats));
     }
 

@@ -1,5 +1,7 @@
 package com.seatnova.theatreservice.service;
 
+import com.seatnova.theatreservice.exception.ExternalServiceException;
+import com.seatnova.theatreservice.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -21,11 +23,10 @@ public class MovieValidationService {
                     .retrieve()
                     .toBodilessEntity()
                     .block();
-            System.out.println("Movie Validated");
         } catch (WebClientResponseException.NotFound exception) {
-            throw new RuntimeException("Movie not found with id: " + movieId, exception);
+            throw new ResourceNotFoundException("Movie not found with id: " + movieId, exception);
         } catch (WebClientResponseException | WebClientRequestException exception) {
-            throw new RuntimeException("Unable to validate movie with id: " + movieId, exception);
+            throw new ExternalServiceException("Unable to validate movie with id: " + movieId, exception);
         }
     }
 }
