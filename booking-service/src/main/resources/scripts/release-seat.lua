@@ -3,7 +3,7 @@ local bookedValue = ARGV[2]
 
 for i = 1, #KEYS do
     local value = redis.call('GET', KEYS[i])
-    if value and value ~= holdValue and value ~= bookedValue then
+    if value and value ~= holdValue then
         return 0
     end
 end
